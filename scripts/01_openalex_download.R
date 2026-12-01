@@ -51,7 +51,7 @@ fetch_works_by_year <- function(institution_id, year, email) {
   fetch_all_pages(
     list(
       filter = year_filter(institution_id, year),
-      select = "id,title,doi,publication_year,cited_by_count,counts_by_year,fwci,countries_distinct_count,institutions_distinct_count,language,locations_count,topics,type,open_access"
+      select = "id,title,doi,publication_year,cited_by_count,counts_by_year,fwci,countries_distinct_count,institutions_distinct_count,language,locations_count,topics,type,open_access,primary_location"
     ),
     email, label = paste("works", year)
   )
@@ -169,13 +169,16 @@ ufrj_clean <- ufrj_raw %>%
         unique()
     })
   ) %>%
-  # Keep only the OA flag and status
+  # Keep only the OA flag and status, and the journal (source) where the work was published
   rename(
     is_oa = open_access.is_oa,
-    oa_status = open_access.oa_status
+    oa_status = open_access.oa_status,
+    source_id = primary_location.source.id,
+    source_name = primary_location.source.display_name
   ) %>%
   select(
     -starts_with("open_access."),
+    -starts_with("primary_location."),
     -topics
   ) %>%
   # Keep only articles and reviews
