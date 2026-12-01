@@ -11,9 +11,10 @@ source("config.R")
 # reviews) stays under this limit. An optional free API key (OPENALEX_API_KEY) can be set
 # outside the repository; see config.R.
 
-openalex_get <- function(query, email) {
+# endpoint: "works" (articles) or "sources" (journals and other venues)
+openalex_get <- function(query, email, endpoint = "works") {
   if (nchar(openalex_api_key) > 0) query$api_key <- openalex_api_key
-  request("https://api.openalex.org/works") %>%
+  request(paste0("https://api.openalex.org/", endpoint)) %>%
     req_headers("User-Agent" = paste0("mailto:", email)) %>%
     req_url_query(!!!query) %>%
     req_retry(max_tries = 5) %>%
@@ -239,3 +240,60 @@ ufrj_parquet <- ufrj_data %>%
   )
 
 write_parquet(ufrj_parquet, zenodo_parquet)
+
+######## Journal (source) metadata ########
+
+# Characteristics of the venues where the works were published, kept in a separate table
+# (one row per source, linked to the works by source_id). They are not used in the analyses
+# yet; they describe the journal's circuit, e.g. its country.
+#
+# The work records do not include these fields, so they are retrieved from OpenAlex's
+# sources endpoint, 100 sources per request (the maximum number of IDs per filter).
+# Running this script again with data/raw/ in place does not download the works again
+# (existing years are skipped); only this table is retrieved anew.
+#
+# Notes for later use:
+# - country_code is the country OpenAlex associates with the source, usually that of its
+#   publisher, which is not always the country of the journal's community.
+# - Some works point to a repository rather than a journal (type == "repository").
+# - The table reflects the sources as registered on the day it is downloaded.
+
+source_ids <- ufrj_data %>%
+  filter(!is.na(source_id)) %>%
+  distinct(source_id) %>%
+  pull(source_id) %>%
+  basename()  # "https://openalex.org/S123" -> "S123"
+
+message(paste("Retrieving metadata for", length(source_ids), "sources"))
+
+ufrj_sources <- split(source_ids, ceiling(seq_along(source_ids) / 100)) %>%
+  imap_dfr(function(batch, i) {
+    message(paste("Fetching sources - batch", i))
+    page_data <- openalex_get(
+      list(
+        filter = paste0("openalex_id:", paste(batch, collapse = "|")),
+        select = "id,display_name,type,country_code,host_organization_name,is_core,is_in_doaj",
+        `per-page` = 100
+      ),
+      contact_email,
+      endpoint = "sources"
+    )
+    as_tibble(page_data$results)
+  }) %>%
+  rename(source_id = id, source_name = display_name, source_type = type)
+
+# Sources that OpenAlex no longer returns (e.g. merged records) are reported, not dropped silently
+message(paste("Sources without metadata:", length(source_ids) - nrow(ufrj_sources)))
+
+saveRDS(ufrj_sources, file = sources_data, compress = "xz")
+
+# Files deposited on Zenodo, alongside the works files
+write.table(ufrj_sources, sources_csv,
+            sep = ";",
+            dec = ",",
+            row.names = FALSE,
+            quote = TRUE,
+            qmethod = "double",
+            fileEncoding = "UTF-8")
+
+write_parquet(ufrj_sources, sources_parquet)

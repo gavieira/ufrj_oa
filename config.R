@@ -25,3 +25,8 @@ zenodo_parquet <- file.path(data_dir, "ufrj_data_completo.parquet")
 # Optional free OpenAlex API key, also set outside the repository (OPENALEX_API_KEY=...).
 # Not required: the download script uses page-based paging, which works without a key.
 openalex_api_key <- Sys.getenv("OPENALEX_API_KEY")
+
+# Journal (source) metadata, one row per source, linked to the works by source_id
+sources_data    <- file.path(data_dir, "ufrj_sources.rds")
+sources_csv     <- file.path(data_dir, "ufrj_sources_zenodo.csv")
+sources_parquet <- file.path(data_dir, "ufrj_sources.parquet")

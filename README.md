@@ -6,9 +6,16 @@ This repository contains the code for the research article submitted to the *Jou
 
 ## Data
 
-All analyses use a dataset extracted from the OpenAlex API on 4 March 2026 and deposited on Zenodo: <https://zenodo.org/records/18883350>.
+All analyses use a dataset extracted from the OpenAlex API on [date — to update] and deposited on Zenodo: <https://zenodo.org/records/18883350> [new version — to update]. The first version of the deposit (4 March 2026) was used in a preliminary conference abstract.
 
-The data are not stored in this repository. To reproduce the analyses, download `ufrj_data_zenodo.csv` and `ufrj_data_completo.parquet` from Zenodo into a `data/` folder, or run `scripts/01_openalex_download.R` to retrieve the data again from OpenAlex. OpenAlex updates its records continuously, so a new download will not exactly reproduce the deposited dataset.
+The deposit has two tables:
+
+- **Works** (`ufrj_data_zenodo.csv`, `ufrj_data_completo.parquet`): one row per journal article or review with at least one UFRJ affiliation, including OA status, FWCI, language, number of authors and the source (journal) where it was published.
+- **Sources** (`ufrj_sources_zenodo.csv`, `ufrj_sources.parquet`): one row per source, with its type (journal, repository, …), country, publisher and indexing flags. It is linked to the works by `source_id` and is not yet used in the analyses.
+
+The data are not stored in this repository. To reproduce the analyses, download these files from Zenodo into a `data/` folder, or run `scripts/01_openalex_download.R` to retrieve the data again from OpenAlex. OpenAlex updates its records continuously, so a new download will not exactly reproduce the deposited dataset.
+
+`01_openalex_download.R` keeps one raw file per year in `data/raw/` and skips years that are already there. Running it again with `data/raw/` in place rebuilds the works tables from the same raw files and only retrieves the sources table anew; deleting `data/raw/` makes it download everything again.
 
 ## Structure
 
