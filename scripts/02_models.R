@@ -4,7 +4,7 @@ library(sandwich)
 library(lmtest)
 
 # Regression models of the association between OA route and citation impact (FWCI),
-# with and without controls for language, collaboration, domain, document type and year.
+# with and without controls for language, collaboration, team size, domain, document type and year.
 # Heteroscedasticity-robust (HC1) standard errors.
 
 ufrj_data <- readRDS(processed_data)
@@ -26,11 +26,12 @@ model_data <- ufrj_data %>%
     collaboration = relevel(factor(collaboration), ref = "ufrj_only"),
     english = as.integer(language %in% "en"),
     zero_fwci = as.integer(fwci == 0),
-    log_fwci = log1p(fwci)
+    log_fwci = log1p(fwci),
+    log_authors = log1p(authors_count)  # team size; highly skewed, hence the log
   ) %>%
   filter(!is.na(domain))
 
-controls <- "oa_status + collaboration + domain + type + english + factor(publication_year)"
+controls <- "oa_status + collaboration + log_authors + domain + type + english + factor(publication_year)"
 
 # Model A: OA route and year only (raw association)
 model_a <- lm(log_fwci ~ oa_status + factor(publication_year), data = model_data)
@@ -77,11 +78,11 @@ write_csv(model_fit, file.path(results_dir, "model_fit.csv"))
 #### Robustness checks by language ####
 
 # R1: Model B for English-language articles only
-model_b_en <- lm(log_fwci ~ oa_status + collaboration + domain + type + factor(publication_year),
+model_b_en <- lm(log_fwci ~ oa_status + collaboration + log_authors + domain + type + factor(publication_year),
                  data = filter(model_data, english == 1))
 
 # R2: Model B for Portuguese-language articles only
-model_b_pt <- lm(log_fwci ~ oa_status + collaboration + domain + type + factor(publication_year),
+model_b_pt <- lm(log_fwci ~ oa_status + collaboration + log_authors + domain + type + factor(publication_year),
                  data = filter(model_data, language %in% "pt"))
 
 robustness <- bind_rows(
