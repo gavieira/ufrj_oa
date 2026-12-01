@@ -21,3 +21,7 @@ results_dir <- "results"
 processed_data <- file.path(data_dir, "ufrj_openalex.rds")
 zenodo_csv     <- file.path(data_dir, "ufrj_data_zenodo.csv")
 zenodo_parquet <- file.path(data_dir, "ufrj_data_completo.parquet")
+
+# Optional free OpenAlex API key, also set outside the repository (OPENALEX_API_KEY=...).
+# Not required: the download script uses page-based paging, which works without a key.
+openalex_api_key <- Sys.getenv("OPENALEX_API_KEY")

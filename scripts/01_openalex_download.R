@@ -4,47 +4,85 @@ library(tidyverse)
 library(arrow)
 source("config.R")
 
+##### Helpers for the OpenAlex API #####
+
+# Without an API key, OpenAlex only allows page-based paging (page = 1, 2, ...), which
+# reaches the first 10,000 results of a query. Each query below (one year of articles and
+# reviews) stays under this limit. An optional free API key (OPENALEX_API_KEY) can be set
+# outside the repository; see config.R.
+
+openalex_get <- function(query, email) {
+  if (nchar(openalex_api_key) > 0) query$api_key <- openalex_api_key
+  request("https://api.openalex.org/works") %>%
+    req_headers("User-Agent" = paste0("mailto:", email)) %>%
+    req_url_query(!!!query) %>%
+    req_retry(max_tries = 5) %>%
+    req_perform() %>%
+    resp_body_string() %>%
+    fromJSON(flatten = TRUE)
+}
+
+# All results of a query, page by page
+fetch_all_pages <- function(query, email, label = "") {
+  first <- openalex_get(c(query, list(`per-page` = 200, page = 1)), email)
+  total <- first$meta$count
+  if (total > 10000) stop("Query returns more than 10,000 results; split it further.")
+  n_pages <- ceiling(total / 200)
+
+  pages <- list(as.data.frame(first$results))
+  if (n_pages > 1) {
+    for (page in 2:n_pages) {
+      message(paste("Fetching", label, "- page", page, "of", n_pages))
+      pages[[page]] <- as.data.frame(openalex_get(c(query, list(`per-page` = 200, page = page)), email)$results)
+    }
+  }
+  as_tibble(jsonlite::rbind_pages(pages))
+}
+
+year_filter <- function(institution_id, year) {
+  paste0("authorships.institutions.lineage:", institution_id,
+         ",publication_year:", year,
+         ",type:article|review")
+}
+
 ##### Function to retrieve works from the OpenAlex API #####
 
 fetch_works_by_year <- function(institution_id, year, email) {
-  base_url <- "https://api.openalex.org/works"
+  fetch_all_pages(
+    list(
+      filter = year_filter(institution_id, year),
+      select = "id,title,doi,publication_year,cited_by_count,counts_by_year,fwci,countries_distinct_count,institutions_distinct_count,language,locations_count,topics,type,open_access"
+    ),
+    email, label = paste("works", year)
+  )
+}
 
-  base_request <- request(base_url) %>%
-    req_headers("User-Agent" = paste0("mailto:", email)) %>%
-    req_url_query(
-      filter = paste0("authorships.institutions.lineage:", institution_id,
-                      ",publication_year:", year),
-      select = "id,title,doi,publication_year,cited_by_count,counts_by_year,fwci,countries_distinct_count,institutions_distinct_count,language,locations_count,topics,type,open_access",
-      `per-page` = 200
+##### Function to retrieve the number of authors of each work #####
+
+# OpenAlex does not return the number of authors as a field, and list queries show at most
+# 100 authorships per work. The authors_count filter, however, is exact (up to 5,000 authors).
+# For each year we list the existing values of authors_count (group_by) and then retrieve
+# the IDs of the works with each value. group_by returns at most 200 values per query, so
+# works with up to 100 authors and with more than 100 authors are grouped separately.
+
+fetch_author_counts_by_year <- function(institution_id, year, email) {
+  base_filter <- year_filter(institution_id, year)
+
+  author_values <- map(c("authors_count:<101", "authors_count:>100"), function(range) {
+    page_data <- openalex_get(list(filter = paste0(base_filter, ",", range),
+                                   group_by = "authors_count", `per-page` = 200), email)
+    if (page_data$meta$groups_count > 200) stop("More than 200 author-count values in one query.")
+    as.integer(page_data$group_by$key)
+  }) %>%
+    unlist()
+
+  map_dfr(author_values, function(n_authors) {
+    ids <- fetch_all_pages(
+      list(filter = paste0(base_filter, ",authors_count:", n_authors), select = "id"),
+      email, label = paste("author counts", year)
     )
-
-  # One data frame per results page
-  pages <- list()
-  cursor <- "*"
-
-  repeat {
-    message(paste("Fetching year", year, "- cursor:", substr(cursor, 1, 10), "..."))
-
-    response <- base_request %>%
-      req_url_query(cursor = cursor) %>%
-      req_perform()
-
-    # Read the body as text so that jsonlite can flatten nested fields
-    body_text <- response %>% resp_body_string()
-    page_data <- fromJSON(body_text, flatten = TRUE)
-
-    # Stop when there are no more results
-    if (length(page_data$results) == 0) break
-
-    pages[[length(pages) + 1]] <- as.data.frame(page_data$results)
-
-    next_cursor <- page_data$meta$next_cursor
-    if (is.null(next_cursor) || cursor == next_cursor) break
-
-    cursor <- next_cursor
-  }
-
-  as_tibble(jsonlite::rbind_pages(pages))
+    tibble(id = ids$id, authors_count = n_authors)
+  })
 }
 
 ##### Download and save the data, one file per year #####
@@ -52,6 +90,20 @@ fetch_works_by_year <- function(institution_id, year, email) {
 if (!dir.exists(raw_dir)) dir.create(raw_dir, recursive = TRUE)
 
 for (year in years_to_download) {
+
+  # Number of authors, saved separately so the two downloads can be resumed independently
+  counts_file <- file.path(raw_dir, paste0("openalex_ufrj_authors_", year, ".rds"))
+
+  if (!file.exists(counts_file)) {
+    message(paste("--- Downloading author counts - year:", year, "---"))
+    tryCatch({
+      saveRDS(fetch_author_counts_by_year(ufrj_id, year, contact_email), file = counts_file)
+      message(paste("Saved to:", counts_file))
+      Sys.sleep(1)
+    }, error = function(e) {
+      message(paste("Error downloading author counts for year", year, ":", e$message))
+    })
+  }
 
   file_name <- file.path(raw_dir, paste0("openalex_ufrj_", year, ".rds"))
 
@@ -81,13 +133,24 @@ for (year in years_to_download) {
 
 ##### Merge the yearly files into a single data frame #####
 
-raw_files <- list.files(raw_dir, pattern = "\\.rds$", full.names = TRUE)
+raw_files <- list.files(raw_dir, pattern = "^openalex_ufrj_\\d{4}\\.rds$", full.names = TRUE)
 
 ufrj_raw <- raw_files %>%
   map(readRDS) %>%
   bind_rows()
 
 message(paste("Total records merged:", nrow(ufrj_raw)))
+
+# Add the number of authors (matched by OpenAlex ID)
+author_counts <- list.files(raw_dir, pattern = "^openalex_ufrj_authors_\\d{4}\\.rds$", full.names = TRUE) %>%
+  map(readRDS) %>%
+  bind_rows() %>%
+  distinct(id, .keep_all = TRUE)
+
+ufrj_raw <- ufrj_raw %>%
+  left_join(author_counts, by = "id")
+
+message(paste("Records without author count:", sum(is.na(ufrj_raw$authors_count))))
 glimpse(ufrj_raw)
 
 ##### Clean the data #####

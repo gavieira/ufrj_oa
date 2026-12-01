@@ -30,6 +30,10 @@ Run the scripts from the repository root (for example, by opening `ufrj_oa.Rproj
 OPENALEX_EMAIL=you@example.org
 ```
 
+An OpenAlex API key is not required: the script pages through results with `page=`, which works without a key for queries of up to 10,000 results (each query covers one year of articles and reviews). If you have a free key, you can set it in the same way (`OPENALEX_API_KEY=...`).
+
+The number of authors of each work is retrieved with OpenAlex's `authors_count` filter, which is exact up to 5,000 authors, because list queries return at most 100 authorships per work.
+
 ## R packages
 
 `tidyverse`, `httr2`, `jsonlite`, `arrow`, `sandwich`, `lmtest` and `scales`.
