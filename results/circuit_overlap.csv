@@ -1,0 +1,10 @@
+variable,category,core,non_core
+access route,bronze,5827,1318
+access route,closed,28634,3376
+access route,diamond,11385,27194
+access route,gold,12390,3153
+access route,green,6261,393
+access route,hybrid,4426,1410
+language,English,60856,5175
+language,Portuguese,7486,29796
+language,other,581,1873

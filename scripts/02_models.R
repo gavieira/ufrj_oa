@@ -94,3 +94,53 @@ robustness <- bind_rows(
 
 print(robustness, n = Inf)
 write_csv(robustness, file.path(results_dir, "robustness_by_language.csv"))
+
+#### Complementary analysis: the journal's circuit ####
+
+# The journal's circuit (international vs national/regional) is measured with the CWTS core
+# sources list used in the Leiden Ranking Open Edition (is_core in OpenAlex; Van Eck & Waltman,
+# 2026). Core status is a property of the journal and is not used in the main models:
+# - the list is built partly on language (only English-language works are used to assess
+#   sources), so circuit and language are related by construction;
+# - it is a single 2026 list, applied here to all publication years.
+# Only works whose source is a journal with known core status are included.
+
+ufrj_sources <- readRDS(sources_data)
+
+circuit_data <- model_data %>%
+  left_join(select(ufrj_sources, source_id, source_type, is_core), by = "source_id") %>%
+  filter(source_type %in% "journal", !is.na(is_core)) %>%
+  mutate(
+    circuit = if_else(is_core, "core", "non_core"),
+    language_group = case_when(
+      language %in% "en" ~ "English",
+      language %in% "pt" ~ "Portuguese",
+      TRUE ~ "other"
+    )
+  )
+
+# Overlap between circuit, access route and language (number of articles)
+circuit_overlap <- bind_rows(
+  circuit_data %>% count(circuit, category = as.character(oa_status)) %>% mutate(variable = "access route"),
+  circuit_data %>% count(circuit, category = language_group) %>% mutate(variable = "language")
+) %>%
+  pivot_wider(names_from = circuit, values_from = n, values_fill = 0) %>%
+  relocate(variable)
+
+print(circuit_overlap, n = Inf)
+write_csv(circuit_overlap, file.path(results_dir, "circuit_overlap.csv"))
+
+# Model B fitted separately within each circuit, and with core status added as a control
+model_b_core     <- lm(as.formula(paste("log_fwci ~", controls)), data = filter(circuit_data, is_core))
+model_b_non_core <- lm(as.formula(paste("log_fwci ~", controls)), data = filter(circuit_data, !is_core))
+model_b_circuit  <- lm(as.formula(paste("log_fwci ~", controls, "+ is_core")), data = circuit_data)
+
+robustness_circuit <- bind_rows(
+  robust_coefs(model_b_core, "B_core") %>% mutate(n = nobs(model_b_core)),
+  robust_coefs(model_b_non_core, "B_non_core") %>% mutate(n = nobs(model_b_non_core)),
+  robust_coefs(model_b_circuit, "B_plus_core") %>% mutate(n = nobs(model_b_circuit))
+) %>%
+  filter(str_detect(term, "oa_status|english|is_core"))
+
+print(robustness_circuit, n = Inf)
+write_csv(robustness_circuit, file.path(results_dir, "robustness_by_circuit.csv"))
