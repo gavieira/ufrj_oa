@@ -97,9 +97,11 @@ write_csv(robustness, file.path(results_dir, "robustness_by_language.csv"))
 
 #### Complementary analysis: the journal's circuit ####
 
-# The journal's circuit (international vs national/regional) is measured with the CWTS core
-# sources list used in the Leiden Ranking Open Edition (is_core in OpenAlex; Van Eck & Waltman,
-# 2026). Core status is a property of the journal and is not used in the main models:
+# The journal's circuit (international vs national/regional) is measured with the OpenAlex core
+# list (is_core in OpenAlex): core sources identified by CWTS with a methodology that adapts to
+# OpenAlex the one developed for Web of Science (Van Eck & Waltman, 2026). It is the list used in
+# the Leiden Ranking Open Edition and is not identical to the Web of Science-based CWTS core.
+# Core status is a property of the journal and is not used in the main models:
 # - the list is built partly on language (only English-language works are used to assess
 #   sources), so circuit and language are related by construction;
 # - it is a single 2026 list, applied here to all publication years.

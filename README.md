@@ -23,7 +23,7 @@ The data are not stored in this repository. To reproduce the analyses, download 
 |---|---|
 | `config.R` | Settings shared by all scripts (years, UFRJ's OpenAlex ID, folders, file names) |
 | `scripts/01_openalex_download.R` | Downloads the data from OpenAlex, cleans it and writes the files deposited on Zenodo |
-| `scripts/02_models.R` | Regression models (Models A, B and C), robustness checks by language and a complementary analysis by journal circuit (CWTS core sources); writes `results/` |
+| `scripts/02_models.R` | Regression models (Models A, B and C), robustness checks by language and a complementary analysis by journal circuit (OpenAlex core list, identified by CWTS); writes `results/` |
 | `scripts/03_figures.R` | Figures 2 to 6 of the article; writes `figures/` |
 | `scripts/04_conceptual_diagram.R` | Figure 1 of the article (conceptual framework); writes `figures/` |
 | `results/` | Model coefficients, fit statistics, robustness checks by language and by circuit, and the overlap between circuit, access route and language (CSV) |
