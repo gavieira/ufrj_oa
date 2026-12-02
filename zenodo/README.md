@@ -75,6 +75,6 @@ One row per source in which at least one work was published.
 
 ## Licence and citation
 
-The underlying OpenAlex data are released under CC0. [Licence of this deposit — to confirm.]
+The underlying OpenAlex data are released under CC0 (public domain). This curated dataset is released under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). For academic use, please cite this dataset by its DOI and acknowledge OpenAlex as the primary source.
 
 [How to cite this dataset and the article — to fill in.]
