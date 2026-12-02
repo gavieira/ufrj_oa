@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zenodo description, version 2</title>
+</head>
+<body>
+
+<h2>Dataset: Scientific output of the Federal University of Rio de Janeiro (UFRJ), 2001–2025, from OpenAlex</h2>
+
+<p>This repository contains the data used in an analysis of open access (OA) and citation impact at the Federal University of Rio de Janeiro (UFRJ), Brazil.</p>
+
+<p><strong>Version 2.</strong> This is the version used in the research article. Version 1 (extracted on 4 March 2026) was used in a preliminary conference abstract. OpenAlex updates its records continuously, and between the two extractions the OA status, the FWCI and the identifiers of many works changed, so the two versions are not directly comparable.</p>
+
+<h3>1. Dataset metadata</h3>
+<ul>
+<li><strong>Extraction date:</strong> [YYYY-MM-DD]</li>
+<li><strong>Source:</strong> OpenAlex API (<a href="https://openalex.org">https://openalex.org</a>)</li>
+<li><strong>Time span:</strong> 2001–2025</li>
+<li><strong>Population:</strong> journal articles and reviews with at least one author affiliated with UFRJ or one of its affiliated units (e.g., the Clementino Fraga Filho University Hospital), retrieved with the <code>authorships.institutions.lineage</code> filter and UFRJ's OpenAlex ID (<code>I122140584</code>).</li>
+<li><strong>Number of records:</strong> 126,512 works (121,924 articles and 4,588 reviews) and 14,299 sources</li>
+<li><strong>Retrieval:</strong> one query per publication year with page-based paging. The number of authors was obtained with the <code>authors_count</code> filter (exact up to 5,000 authors), since list queries return at most 100 authorships per work. Sources were retrieved from the <code>sources</code> endpoint in batches of 100.</li>
+<li><strong>GitHub repository:</strong> <a href="https://github.com/gavieira/ufrj_oa">https://github.com/gavieira/ufrj_oa</a></li>
+</ul>
+<p>OA status, citation counts and FWCI values reflect the extraction date and may differ from current OpenAlex data.</p>
+
+<h3>2. Files</h3>
+<ul>
+<li><code>ufrj_data_zenodo.csv</code> / <code>ufrj_data_completo.parquet</code>: works table, one row per article or review.</li>
+<li><code>ufrj_sources_zenodo.csv</code> / <code>ufrj_sources.parquet</code>: sources table, one row per journal or other venue. Linked to the works table by <code>source_id</code>.</li>
+<li><code>README.md</code>: full documentation, including the data dictionaries below.</li>
+</ul>
+<p>CSV files: separator <code>;</code>, decimal mark <code>,</code>, UTF-8. Nested fields are serialized as JSON or as delimited strings; the Parquet files keep the original nested structures.</p>
+
+<h3>3. Works table</h3>
+<table border="1">
+<thead><tr><th>Variable</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>Unique OpenAlex URL of the record.</td></tr>
+<tr><td><code>title</code></td><td>Title of the work.</td></tr>
+<tr><td><code>doi</code></td><td>Digital Object Identifier (DOI).</td></tr>
+<tr><td><code>publication_year</code></td><td>Year of publication (2001–2025).</td></tr>
+<tr><td><code>cited_by_count</code></td><td>Total number of citations received up to the extraction date.</td></tr>
+<tr><td><code>counts_by_year</code></td><td>Citations received per year, serialized as JSON (e.g., <code>[{"year": 2023, "cited_by_count": 10}, ...]</code>).</td></tr>
+<tr><td><code>fwci</code></td><td>Field-Weighted Citation Impact as computed by OpenAlex (world average = 1.0).</td></tr>
+<tr><td><code>countries_distinct_count</code></td><td>Number of distinct countries in the authors' affiliations.</td></tr>
+<tr><td><code>institutions_distinct_count</code></td><td>Number of distinct institutions in the authors' affiliations.</td></tr>
+<tr><td><code>language</code></td><td>Language of the work's metadata (title and abstract), automatically detected by OpenAlex (ISO 639-1 code).</td></tr>
+<tr><td><code>locations_count</code></td><td>Number of locations (e.g., publisher pages, repositories) where the work is hosted.</td></tr>
+<tr><td><code>type</code></td><td>Document type (<code>article</code> or <code>review</code>).</td></tr>
+<tr><td><code>is_oa</code></td><td>Open access indicator (<code>TRUE</code>/<code>FALSE</code>).</td></tr>
+<tr><td><code>oa_status</code></td><td>OA category (<code>diamond</code>, <code>gold</code>, <code>hybrid</code>, <code>green</code>, <code>bronze</code> or <code>closed</code>).</td></tr>
+<tr><td><code>source_id</code></td><td>OpenAlex URL of the work's primary source; links to the sources table.</td></tr>
+<tr><td><code>source_name</code></td><td>Name of the primary source.</td></tr>
+<tr><td><code>authors_count</code></td><td>Number of authors (exact up to 5,000).</td></tr>
+<tr><td><code>dominios_nomes</code></td><td>Scientific domains of the work's topics, separated by <code>; </code> (Health, Life, Physical or Social Sciences).</td></tr>
+</tbody>
+</table>
+
+<h3>4. Sources table</h3>
+<table border="1">
+<thead><tr><th>Variable</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>source_id</code></td><td>Unique OpenAlex URL of the source.</td></tr>
+<tr><td><code>source_name</code></td><td>Name of the source.</td></tr>
+<tr><td><code>source_type</code></td><td>Source type in OpenAlex (<code>journal</code>, <code>repository</code>, <code>conference</code>, <code>book series</code> or <code>ebook platform</code>).</td></tr>
+<tr><td><code>country_code</code></td><td>The source's home country (ISO 3166-1 alpha-2), typically that of its publisher, according to OpenAlex.</td></tr>
+<tr><td><code>host_organization_name</code></td><td>Publisher or host organization.</td></tr>
+<tr><td><code>is_core</code></td><td>Whether the source is a core source in OpenAlex: identified by CWTS (Leiden University) with a methodology adapted to OpenAlex from the one developed for Web of Science, as used in the Leiden Ranking Open Edition (2026 edition). Not the same as the Web of Science-based CWTS core. See Van Eck &amp; Waltman (2026), <a href="https://doi.org/10.5281/zenodo.23889554">https://doi.org/10.5281/zenodo.23889554</a>.</td></tr>
+<tr><td><code>is_in_doaj</code></td><td>Whether the source is indexed in the Directory of Open Access Journals.</td></tr>
+</tbody>
+</table>
+
+<h3>5. Collaboration type (derived variable)</h3>
+<p>Collaboration was classified hierarchically:</p>
+<ul>
+<li><strong>International:</strong> records with <code>countries_distinct_count &gt; 1</code>.</li>
+<li><strong>National:</strong> records with <code>countries_distinct_count == 1</code> and <code>institutions_distinct_count &gt; 1</code>.</li>
+<li><strong>UFRJ only:</strong> records with a single institution identified.</li>
+</ul>
+
+<h3>6. Licence and attribution</h3>
+<ul>
+<li><strong>Primary data:</strong> OpenAlex metadata are released under CC0 (public domain).</li>
+<li><strong>Curated dataset:</strong> this processed dataset is released under the Creative Commons Attribution 4.0 International licence (CC BY 4.0).</li>
+<li><strong>Attribution:</strong> for academic use, please cite this dataset by its DOI and acknowledge OpenAlex as the primary source.</li>
+</ul>
+
+</body>
+</html>
