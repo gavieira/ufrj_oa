@@ -120,6 +120,22 @@ robustness <- bind_rows(
 print(robustness, n = Inf)
 write_csv(robustness, file.path(results_dir, "robustness_by_language.csv"))
 
+# Team size, collaboration and language by access route in the main sample. Helps explain why
+# coefficients change between Models A and B (e.g. hybrid OA: larger teams, more international
+# collaboration, but less often in English than closed access).
+team_by_route <- model_data %>%
+  group_by(oa_status) %>%
+  summarise(
+    articles = n(),
+    median_authors = median(authors_count),
+    share_international = mean(collaboration == "international"),
+    share_english = mean(english),
+    .groups = "drop"
+  )
+
+print(team_by_route)
+write_csv(team_by_route, file.path(results_dir, "team_by_route.csv"))
+
 #### Complementary analysis: the journal's circuit ####
 
 # The journal's circuit (international vs national/regional) is measured with the OpenAlex core

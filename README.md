@@ -26,7 +26,7 @@ The data are not stored in this repository. To reproduce the analyses, download 
 | `scripts/02_models.R` | Regression models (Models A, B and C) on works in journals with a DOI, robustness checks by language, a complementary analysis by journal circuit (OpenAlex core list, identified by CWTS), a sensitivity analysis on all works, and descriptive statistics by route and language; writes `results/` |
 | `scripts/03_figures.R` | Figures 2 to 6 of the article; writes `figures/` |
 | `scripts/04_conceptual_diagram.R` | Figure 1 of the article (conceptual framework); writes `figures/` |
-| `results/` | Model coefficients, fit statistics, robustness checks by language and by circuit, the overlap between circuit, access route and language, and descriptive statistics by access route and language (Table 1) (CSV) |
+| `results/` | Model coefficients, fit statistics, robustness checks by language and by circuit, the overlap between circuit, access route and language, descriptive statistics by access route and language (Table 1), and team size, collaboration and language by access route in the model sample (CSV) |
 | `figures/` | Article figures (PNG, 300 dpi) |
 
 Run the scripts from the repository root (for example, by opening `ufrj_oa.Rproj` in RStudio).
