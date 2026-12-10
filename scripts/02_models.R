@@ -8,9 +8,12 @@ library(lmtest)
 # Heteroscedasticity-robust (HC1) standard errors.
 
 ufrj_data <- readRDS(processed_data)
+ufrj_sources <- readRDS(sources_data)
 
-model_data <- ufrj_data %>%
-  filter(!is.na(fwci), publication_year <= 2023) %>%  # drop years with a very short citation window
+# All works with FWCI published up to 2023 (years with a very short citation window are dropped)
+model_data_all <- ufrj_data %>%
+  filter(!is.na(fwci), publication_year <= 2023) %>%
+  left_join(select(ufrj_sources, source_id, source_type), by = "source_id") %>%
   mutate(
     # Domain of the first listed topic
     domain = map_chr(dominios_nomes, ~ {
@@ -31,6 +34,12 @@ model_data <- ufrj_data %>%
   ) %>%
   filter(!is.na(domain))
 
+# Main sample: works published in journals and with a DOI. OA status and citation links are less
+# reliable for works without a DOI, and the OpenAlex "article" type also includes proceedings and
+# repository records. Results for all works are kept as a sensitivity analysis.
+model_data <- model_data_all %>%
+  filter(source_type %in% "journal", !is.na(doi))
+
 controls <- "oa_status + collaboration + log_authors + domain + type + english + factor(publication_year)"
 
 # Model A: OA route and year only (raw association)
@@ -41,6 +50,10 @@ model_b <- lm(as.formula(paste("log_fwci ~", controls)), data = model_data)
 
 # Model C: with controls, probability that FWCI = 0 (logit)
 model_c <- glm(as.formula(paste("zero_fwci ~", controls)), data = model_data, family = binomial)
+
+# Sensitivity analysis: Models A and B on all works (including works without a DOI or outside journals)
+model_a_all <- lm(log_fwci ~ oa_status + factor(publication_year), data = model_data_all)
+model_b_all <- lm(as.formula(paste("log_fwci ~", controls)), data = model_data_all)
 
 # Coefficients with robust standard errors (year fixed effects and intercept omitted)
 robust_coefs <- function(model, name) {
@@ -58,14 +71,17 @@ robust_coefs <- function(model, name) {
 model_coefficients <- bind_rows(
   robust_coefs(model_a, "A"),
   robust_coefs(model_b, "B"),
-  robust_coefs(model_c, "C")
+  robust_coefs(model_c, "C"),
+  robust_coefs(model_a_all, "A_all_works"),
+  robust_coefs(model_b_all, "B_all_works")
 )
 
 model_fit <- tibble(
-  model = c("A", "B", "C"),
-  n = c(nobs(model_a), nobs(model_b), nobs(model_c)),
-  adj_r2 = c(summary(model_a)$adj.r.squared, summary(model_b)$adj.r.squared, NA),
-  mcfadden_pseudo_r2 = c(NA, NA, 1 - model_c$deviance / model_c$null.deviance)
+  model = c("A", "B", "C", "A_all_works", "B_all_works"),
+  n = c(nobs(model_a), nobs(model_b), nobs(model_c), nobs(model_a_all), nobs(model_b_all)),
+  adj_r2 = c(summary(model_a)$adj.r.squared, summary(model_b)$adj.r.squared, NA,
+             summary(model_a_all)$adj.r.squared, summary(model_b_all)$adj.r.squared),
+  mcfadden_pseudo_r2 = c(NA, NA, 1 - model_c$deviance / model_c$null.deviance, NA, NA)
 )
 
 print(model_coefficients, n = Inf)
@@ -85,12 +101,21 @@ model_b_en <- lm(log_fwci ~ oa_status + collaboration + log_authors + domain + t
 model_b_pt <- lm(log_fwci ~ oa_status + collaboration + log_authors + domain + type + factor(publication_year),
                  data = filter(model_data, language %in% "pt"))
 
+# Same refits on all works (sensitivity analysis)
+model_b_en_all <- update(model_b_en, data = filter(model_data_all, english == 1))
+model_b_pt_all <- update(model_b_pt, data = filter(model_data_all, language %in% "pt"))
+
+refit_coefs <- function(fit, name) {
+  n_obs <- nobs(fit)
+  robust_coefs(fit, name) %>% filter(str_detect(term, "oa_status")) %>% mutate(n = n_obs)
+}
+
 robustness <- bind_rows(
-  robust_coefs(model_b_en, "B_english"),
-  robust_coefs(model_b_pt, "B_portuguese")
-) %>%
-  filter(str_detect(term, "oa_status")) %>%
-  mutate(n = if_else(model == "B_english", nobs(model_b_en), nobs(model_b_pt)))
+  refit_coefs(model_b_en, "B_english"),
+  refit_coefs(model_b_pt, "B_portuguese"),
+  refit_coefs(model_b_en_all, "B_english_all_works"),
+  refit_coefs(model_b_pt_all, "B_portuguese_all_works")
+)
 
 print(robustness, n = Inf)
 write_csv(robustness, file.path(results_dir, "robustness_by_language.csv"))
@@ -105,13 +130,11 @@ write_csv(robustness, file.path(results_dir, "robustness_by_language.csv"))
 # - the list is built partly on language (only English-language works are used to assess
 #   sources), so circuit and language are related by construction;
 # - it is a single 2026 list, applied here to all publication years.
-# Only works whose source is a journal with known core status are included.
-
-ufrj_sources <- readRDS(sources_data)
+# Only works in the main sample (journals, with a DOI) whose journal has known core status are included.
 
 circuit_data <- model_data %>%
-  left_join(select(ufrj_sources, source_id, source_type, is_core), by = "source_id") %>%
-  filter(source_type %in% "journal", !is.na(is_core)) %>%
+  left_join(select(ufrj_sources, source_id, is_core), by = "source_id") %>%
+  filter(!is.na(is_core)) %>%
   mutate(
     circuit = if_else(is_core, "core", "non_core"),
     language_group = case_when(
