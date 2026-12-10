@@ -146,3 +146,38 @@ robustness_circuit <- bind_rows(
 
 print(robustness_circuit, n = Inf)
 write_csv(robustness_circuit, file.path(results_dir, "robustness_by_circuit.csv"))
+
+# Descriptive statistics by access route (Table 1) and, within each route, by language.
+# All works from 2001–2025; FWCI statistics exclude the works without FWCI.
+descriptive_data <- ufrj_data %>%
+  mutate(language_group = case_when(
+    language %in% "pt" ~ "Portuguese",
+    language %in% "en" ~ "English",
+    TRUE ~ "Other or missing"
+  ))
+
+descriptive_by_route <- descriptive_data %>%
+  group_by(oa_status) %>%
+  summarise(
+    articles = n(),
+    with_fwci = sum(!is.na(fwci)),
+    median_fwci = median(fwci, na.rm = TRUE),
+    share_uncited = mean(fwci[!is.na(fwci)] == 0),
+    share_portuguese = mean(language_group == "Portuguese")
+  ) %>%
+  arrange(median_fwci)
+
+descriptive_by_route_language <- descriptive_data %>%
+  group_by(oa_status, language_group) %>%
+  summarise(
+    articles = n(),
+    with_fwci = sum(!is.na(fwci)),
+    median_fwci = median(fwci, na.rm = TRUE),
+    share_uncited = mean(fwci[!is.na(fwci)] == 0),
+    .groups = "drop"
+  )
+
+print(descriptive_by_route)
+print(descriptive_by_route_language, n = Inf)
+write_csv(descriptive_by_route, file.path(results_dir, "descriptive_by_route.csv"))
+write_csv(descriptive_by_route_language, file.path(results_dir, "descriptive_by_route_language.csv"))
