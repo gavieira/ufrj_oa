@@ -2,11 +2,11 @@
 
 Open access (OA) and citation impact at the Federal University of Rio de Janeiro (UFRJ), based on OpenAlex data.
 
-This repository contains the code for the research article submitted to the *Journal of Scientometric Research* (JSciRes). The article examines how UFRJ's OA output, broken down by route (diamond, gold, hybrid, green, bronze), relates to field-normalized citation impact (FWCI) once publication language, collaboration, domain and document type are taken into account.
+This repository contains the code for the research article submitted to the *Journal of Scientometric Research* (JSciRes). The article examines how UFRJ's OA output, broken down by route (diamond, gold, hybrid, green, bronze), relates to field-normalized citation impact (FWCI) once publication language, collaboration, team size, domain and document type are taken into account.
 
 ## Data
 
-All analyses use a dataset extracted from the OpenAlex API on [date — to update] and deposited on Zenodo: <https://zenodo.org/records/18883350> [new version — to update]. The first version of the deposit (4 March 2026) was used in a preliminary conference abstract.
+All analyses use a dataset extracted from the OpenAlex API on 1 December 2026 and deposited on Zenodo: <https://zenodo.org/records/18883350> [link to the new version of the deposit — to update]. The first version of the deposit (4 March 2026) was used in a preliminary conference abstract.
 
 The deposit has two tables:
 
