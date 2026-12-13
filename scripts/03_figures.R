@@ -92,21 +92,25 @@ fig4 <- ggplot(fwci_data, aes(publication_year, fwci, fill = access, color = acc
 
 save_figure(fig4, "fig4_fwci_distribution", width = 12)
 
-#### Figure 5: share of articles with FWCI = 0 by access route and language ####
+#### Figure 5: share of never-cited articles by access route and language ####
+# Raw citation counts (cited_by_count) at the time of data collection.
+# Articles published after 2023 are excluded, so that every article had
+# at least three years to receive citations (same cut-off as the models).
 
 language_colours <- c(English = "#0072B2", Portuguese = "#E69F00")
 
-zero_data <- fwci_data %>%
+uncited_data <- plot_data %>%
+  filter(publication_year <= 2023) %>%
   mutate(language_group = case_when(
     language %in% "en" ~ "English",
     language %in% "pt" ~ "Portuguese"
   )) %>%
   filter(!is.na(language_group)) %>%
   group_by(oa_status, language_group) %>%
-  summarise(total = n(), pct = mean(fwci == 0), .groups = "drop") %>%
+  summarise(total = n(), pct = mean(cited_by_count == 0), .groups = "drop") %>%
   mutate(oa_status = factor(oa_status, levels = c("closed", "diamond", "gold", "green", "hybrid", "bronze")))
 
-fig5 <- ggplot(zero_data, aes(oa_status, pct, fill = language_group)) +
+fig5 <- ggplot(uncited_data, aes(oa_status, pct, fill = language_group)) +
   geom_col(position = position_dodge(0.8), width = 0.75) +
   geom_text(aes(label = paste0(round(100 * pct), "%\n(", label_comma()(total), ")")),
             position = position_dodge(0.8), vjust = -0.2, size = 3.2, lineheight = 0.9) +
@@ -114,11 +118,11 @@ fig5 <- ggplot(zero_data, aes(oa_status, pct, fill = language_group)) +
   scale_x_discrete(labels = route_labels) +
   scale_y_continuous(labels = label_percent(), limits = c(0, 1),
                      expand = expansion(mult = c(0, 0.02))) +
-  labs(x = "Access route", y = "Share of articles with FWCI = 0") +
+  labs(x = "Access route", y = "Share of never-cited articles") +
   base_theme +
   theme(panel.grid.major.x = element_blank())
 
-save_figure(fig5, "fig5_zero_fwci_by_language")
+save_figure(fig5, "fig5_uncited_by_language")
 
 #### Figure 6: top FWCI quartile by year and access route ####
 
