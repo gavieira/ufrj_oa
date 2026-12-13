@@ -220,3 +220,26 @@ print(descriptive_by_route)
 print(descriptive_by_route_language, n = Inf)
 write_csv(descriptive_by_route, file.path(results_dir, "descriptive_by_route.csv"))
 write_csv(descriptive_by_route_language, file.path(results_dir, "descriptive_by_route_language.csv"))
+
+# Access route by collaboration type (Table S4).
+# All works from 2001–2025; same collaboration definition as in the models.
+collaboration_by_route <- ufrj_data %>%
+  mutate(collaboration = case_when(
+    countries_distinct_count > 1 ~ "international",
+    institutions_distinct_count > 1 ~ "national",
+    TRUE ~ "ufrj_only"
+  )) %>%
+  count(collaboration, oa_status) %>%
+  group_by(collaboration) %>%
+  mutate(
+    articles = sum(n),
+    share_oa = sum(n[oa_status != "closed"]) / articles,
+    share = n / articles
+  ) %>%
+  ungroup() %>%
+  select(collaboration, articles, share_oa, oa_status, share) %>%
+  pivot_wider(names_from = oa_status, values_from = share, names_prefix = "share_") %>%
+  arrange(factor(collaboration, levels = c("ufrj_only", "national", "international")))
+
+print(collaboration_by_route)
+write_csv(collaboration_by_route, file.path(results_dir, "collaboration_by_route.csv"))
